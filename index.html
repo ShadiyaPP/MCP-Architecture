@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Understanding MCP Architecture</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root{--bg:#f4f6fb;--ink:#14213d;--mute:#53617f;--pri:#3b4cca;--teal:#0f9d94;--amb:#f2a33a;--line:#d9e0ee;--r:14px}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%}
+body{display:flex;flex-direction:column;background:var(--bg);color:var(--ink);font:17px/1.55 "Segoe UI",system-ui,sans-serif}
+header{display:flex;align-items:center;gap:14px;padding:10px 24px;background:#fff;border-bottom:1px solid var(--line)}
+header b{color:var(--pri)}header span{color:var(--mute);flex:1}
+#tm{font:600 14px Consolas,Menlo,monospace;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:4px 10px}
+main{flex:1;min-height:0;overflow:auto;padding:clamp(16px,3vw,36px)}
+footer{display:flex;align-items:center;gap:12px;padding:8px 24px;background:#fff;border-top:1px solid var(--line)}
+#bar{flex:1;height:6px;background:var(--line);border-radius:3px;overflow:hidden;cursor:pointer}#bar i{display:block;height:100%;background:var(--pri);width:0;transition:width .3s}
+.slide{display:none;max-width:1180px;margin:0 auto}.slide.on{display:block}
+h1{font-size:clamp(2rem,4.4vw,3.2rem);line-height:1.12;margin-bottom:10px}
+h2{font-size:clamp(1.6rem,3vw,2.3rem);line-height:1.15;margin-bottom:6px;border-left:6px solid var(--pri);padding-left:14px}
+.sub{color:var(--mute);margin:0 0 18px 20px}
+.two{display:grid;grid-template-columns:1fr 1.2fr;gap:26px;align-items:start}
+@media(max-width:860px){.two{grid-template-columns:1fr}}
+.card{background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:18px;box-shadow:0 6px 18px rgba(30,50,120,.06)}
+ul{padding-left:20px}li{margin:7px 0}
+.btn{background:var(--pri);color:#fff;border:0;border-radius:9px;padding:8px 16px;font:inherit;font-weight:600;cursor:pointer;transition:transform .15s}
+.btn:hover{transform:translateY(-2px)}.btn.g{background:#fff;color:var(--ink);border:1px solid var(--line)}.btn:disabled{opacity:.4;transform:none;cursor:default}
+.btn.on{background:var(--teal);color:#fff;border-color:var(--teal)}
+button:focus-visible{outline:3px solid var(--amb);outline-offset:2px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:12px 0}
+.tag{display:inline-block;padding:2px 12px;border-radius:99px;font-size:.82rem;font-weight:600;color:#fff;margin:2px}
+.callout{border-left:5px solid var(--amb);background:#fff7e8;padding:10px 14px;border-radius:0 10px 10px 0;margin-top:14px}
+pre{background:#14213d;color:#cfe3ff;border-radius:10px;padding:12px;font:13px/1.5 Consolas,Menlo,monospace;white-space:pre-wrap;min-height:92px;overflow:auto}
+pre b{color:#ffcf8a;font-weight:600}
+svg{width:100%;height:auto;display:block}svg text{font-family:"Segoe UI",system-ui,sans-serif}
+.grp{cursor:pointer;transition:opacity .3s}
+@keyframes fl{to{stroke-dashoffset:-20}}.fl{stroke-dasharray:6 5;animation:fl 1s linear infinite}
+.ag{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-top:16px}
+.ag div{padding:12px;border-radius:12px;border:1px solid var(--line);background:#fff}.ag b{display:block;color:var(--pri);font-size:1.3rem}
+.opt{display:block;width:100%;text-align:left;margin:7px 0;padding:10px 14px;border:2px solid var(--line);border-radius:12px;background:#fff;font:inherit;cursor:pointer}
+.opt:hover:not(:disabled){border-color:var(--pri)}.opt.ok{border-color:var(--teal);background:#e3f6f4}.opt.no{border-color:#d1495b;background:#fdecee}
+@media(prefers-reduced-motion:reduce){.fl{animation:none}}
+:root{--ac:#3b4cca}
+body{background:linear-gradient(160deg,#eef1ff 0%,#fdf0f6 60%,#e6f9f5 100%)}
+header{background:linear-gradient(90deg,#3b4cca,#7b4bdb,#e0457b);border:0}header b{color:#ffd166}header span{color:#fff}
+h2{border-left-color:var(--ac)}
+.btn{background:var(--ac)}.btn.g{background:#fff}.btn.on{background:var(--ac);color:#fff;border-color:var(--ac)}.btn.on:disabled{opacity:1}
+#bar i{background:var(--ac)}footer{background:#ffffffcc}
+.slide .card{border-top:4px solid var(--ac)}
+.callout{border-left-color:var(--ac);background:color-mix(in srgb,var(--ac) 10%,#fff)}
+.slide:first-child h1{background:linear-gradient(90deg,#3b4cca,#7b4bdb,#e0457b);-webkit-background-clip:text;background-clip:text;color:transparent}
+.ag div{cursor:pointer;transition:transform .2s,box-shadow .2s}.ag div:hover{transform:translateY(-5px);box-shadow:0 10px 20px rgba(60,70,160,.15)}.ag .em{font-size:1.7rem;display:block}
+.ag div:nth-child(1){border-top:5px solid #3b4cca}.ag div:nth-child(1) b{color:#3b4cca}.ag div:nth-child(2){border-top:5px solid #7b4bdb}.ag div:nth-child(2) b{color:#7b4bdb}.ag div:nth-child(3){border-top:5px solid #0f9d94}.ag div:nth-child(3) b{color:#0f9d94}.ag div:nth-child(4){border-top:5px solid #e08a14}.ag div:nth-child(4) b{color:#e08a14}.ag div:nth-child(5){border-top:5px solid #e0457b}.ag div:nth-child(5) b{color:#e0457b}.ag div:nth-child(6){border-top:5px solid #3b4cca}.ag div:nth-child(6) b{color:#3b4cca}.ag div:nth-child(7){border-top:5px solid #0f9d94}.ag div:nth-child(7) b{color:#0f9d94}
+.dlg{background:#fff7e8;border:2px solid #f2a33a;border-radius:12px;padding:12px;margin-top:8px}
+.res{margin-top:8px;padding:10px 12px;border-radius:10px;background:#eef1ff;font-size:.95rem}
+</style>
+</head>
+<body>
+<header><b>MCP</b><span>Understanding MCP Architecture</span></header>
+<main>
+
+<section class="slide on">
+ <h1>Understanding MCP Architecture</h1>
+ <p class="sub" style="margin-left:0">A session on how hosts, clients and servers work together.</p>
+ <div class="ag">
+  <div onclick="go(1)"><span class="em">🗺️</span><b>Big picture</b></div><div onclick="go(2)"><span class="em">🧑‍💻</span><b>MCP Host</b></div><div onclick="go(3)"><span class="em">🔌</span><b>MCP Client</b></div><div onclick="go(4)"><span class="em">🗄️</span><b>MCP Server</b></div><div onclick="go(5)"><span class="em">🔄</span><b>Communication flow</b></div><div onclick="go(6)"><span class="em">🧰</span><b>Tools, Resources, Prompts</b></div><div onclick="go(7)"><span class="em">🎯</span><b>Wrap-up</b></div>
+ </div>
+ <div class="row" style="margin-top:22px"><button class="btn" onclick="go(1)">Start session</button><span style="color:var(--mute)">Use ← → keys to move</span></div>
+</section>
+
+<section class="slide">
+ <h2>The big picture</h2><p class="sub">Three roles connect an AI app to the outside world. Click any part, or add servers.</p>
+ <div class="row" style="margin-left:20px"><button class="btn" id="sa" onclick="srv(1)">+ Add server</button><button class="btn g" id="sr" onclick="srv(-1)">− Remove server</button><span id="sn" style="color:var(--mute)"></span></div>
+ <div class="two"><div class="card" id="i0"><b>Click a part of the diagram</b><br><span style="color:var(--mute)">Host, client, server or data source.</span></div>
+ <div class="card"><svg id="a0" viewBox="0 0 800 360" role="img" aria-label="MCP architecture diagram"></svg></div></div>
+</section>
+
+<section class="slide">
+ <h2>MCP Host</h2><p class="sub">The AI application the user actually uses.</p>
+ <div class="two"><div>
+  <ul><li>Contains the <b>LLM</b> and the chat or editor interface</li><li><b>Creates and manages</b> one MCP client for each server</li><li>Asks the user for <b>consent</b> before sensitive actions</li><li>Decides which context reaches the model</li></ul>
+  <div class="row"><span class="tag" style="background:var(--pri)">Claude Desktop</span><span class="tag" style="background:var(--pri)">IDE assistants</span><span class="tag" style="background:var(--pri)">Custom agents</span></div>
+  <div class="callout"><b>Analogy:</b> the host is a travel agent’s office. It talks to the customer and decides which suppliers to call.</div>
+  <div class="card" style="margin-top:14px"><b>Try it: the host as gatekeeper</b>
+   <div class="row"><button class="btn g" onclick="act(0)">📖 Read a file</button><button class="btn g" onclick="act(1)">✉️ Send an email</button><button class="btn g" onclick="act(2)">🗑️ Delete records</button></div>
+   <label style="font-size:.92rem"><input type="checkbox" id="ha"> Auto-approve low-risk actions</label>
+   <div id="ho"><div style="color:var(--mute);margin-top:8px">Pick an action the AI wants to take.</div></div></div>
+ </div><div class="card"><svg id="a1" viewBox="0 0 800 360"></svg></div></div>
+</section>
+
+<section class="slide">
+ <h2>MCP Client</h2><p class="sub">Lives inside the host and speaks the protocol.</p>
+ <div class="two"><div>
+  <ul><li>Keeps a <b>1:1 connection</b> with exactly one MCP server</li><li>Negotiates <b>protocol version and capabilities</b> at start-up</li><li>Sends requests and receives results and notifications</li><li>Routes server capabilities back to the host</li></ul>
+  <div class="callout"><b>Analogy:</b> a dedicated phone line from the agent’s office to one supplier. Three suppliers mean three lines.</div>
+  <div class="card" id="ci" style="margin-top:14px"></div>
+ </div><div class="card"><svg id="a2" viewBox="0 0 800 360"></svg></div></div>
+</section>
+
+<section class="slide">
+ <h2>MCP Server</h2><p class="sub">Exposes capabilities from a data source or service.</p>
+ <div class="two"><div>
+  <ul><li>Advertises <b>tools, resources and prompts</b></li><li>Runs <b>locally</b> (stdio) or <b>remotely</b> (HTTP)</li><li>Wraps a real system: files, database, API, SaaS app</li><li>Sees only the requests sent to it, not the whole conversation</li></ul>
+  <div class="callout"><b>Analogy:</b> the supplier (airline, hotel) that publishes what it offers and fulfils requests.</div>
+  <div class="card" style="margin-top:14px"><b>Try it: configure this server</b>
+   <div class="row"><label><input type="checkbox" id="cT" checked> Tools</label><label><input type="checkbox" id="cR" checked> Resources</label><label><input type="checkbox" id="cP"> Prompts</label></div>
+   <div class="row" id="cb"></div><pre id="cj" style="min-height:0"></pre>
+   <div class="row"><button class="btn on" id="tr0" onclick="trn(0)">stdio (local)</button><button class="btn g" id="tr1" onclick="trn(1)">Streamable HTTP (remote)</button></div>
+   <div id="trt" style="color:var(--mute);font-size:.9rem"></div></div>
+ </div><div class="card"><svg id="a3" viewBox="0 0 800 360"></svg></div></div>
+</section>
+
+<section class="slide">
+ <h2>Communication flow</h2><p class="sub">Messages are JSON-RPC 2.0 over stdio or Streamable HTTP. Step through one request.</p>
+ <div class="two"><div>
+  <div id="fc" style="display:grid;gap:6px;margin-bottom:10px"></div>
+  <div class="card" style="min-height:92px"><b id="fh"></b><div id="ft" style="color:var(--mute)"></div></div>
+  <div class="row"><button class="btn g" id="fb" onclick="fl(-1)">◀ Back</button><button class="btn" id="fn" onclick="fl(1)">Next ▶</button><button class="btn g" onclick="fa()">▶ Auto-play</button><button class="btn g" onclick="fr()">Reset</button></div>
+  <pre id="fp" style="margin-top:6px"></pre>
+ </div><div class="card"><svg id="sq" viewBox="0 0 800 380" role="img" aria-label="Sequence diagram"></svg></div></div>
+</section>
+
+<section class="slide">
+ <h2>Tools, Resources and Prompts</h2><p class="sub">The three things a server can offer. Pick one, then send the example.</p>
+ <div class="row" id="pt"></div>
+ <div class="two"><div class="card"><b id="pn"></b><p id="pd" style="margin:6px 0"></p><div id="pm"></div><div class="callout" id="pc"></div><div id="pg" style="margin-top:14px"></div></div>
+ <div><div class="row" style="margin-top:0"><button class="btn" onclick="sp(0)">Send request</button><button class="btn g" onclick="sp(1)">Show response</button></div><div class="row"><label for="pa" id="pl"></label><input id="pa" style="padding:7px 10px;border:1px solid var(--line);border-radius:8px;font:inherit;min-width:200px"></div><pre id="px"></pre></div></div>
+</section>
+
+<section class="slide">
+ <h2>Wrap-up</h2><p class="sub">Key takeaways and a quick check.</p>
+ <div class="two"><div class="card"><ul><li><b>Host:</b> the AI app, manages clients and consent</li><li><b>Client:</b> one per server, speaks the protocol</li><li><b>Server:</b> exposes tools, resources, prompts</li><li><b>Flow:</b> initialize, discover, then call</li><li><b>Control:</b> tools by the model, resources by the app, prompts by the user</li></ul></div>
+ <div class="card" id="qb"></div></div>
+</section>
+</main>
+<footer><button class="btn g" onclick="go(cur-1)">◀ Prev</button><div id="bar"><i></i></div><span id="cnt" style="min-width:50px;text-align:right;color:var(--mute)"></span><button class="btn" onclick="go(cur+1)">Next ▶</button></footer>
+
+<script>
+const $=id=>document.getElementById(id),NS='http://www.w3.org/2000/svg';
+const E=(t,a,p,tx)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);if(tx!=null)e.textContent=tx;p&&p.appendChild(e);return e};
+const S=[...document.querySelectorAll('.slide')];let cur=0;
+const COL=['#7b4bdb','#3b4cca','#3b4cca','#0f9d94','#e08a14','#e0457b','#7b4bdb','#0f9d94'];
+function go(n){document.body.style.setProperty('--ac',COL[Math.max(0,Math.min(7,n))]);cur=Math.max(0,Math.min(S.length-1,n));S.forEach((s,i)=>s.classList.toggle('on',i===cur));$('bar').firstChild.style.width=(cur+1)/S.length*100+'%';$('cnt').textContent=cur+1+' / '+S.length;document.querySelector('main').scrollTop=0}
+document.addEventListener('keydown',e=>{if(e.key==='ArrowRight')go(cur+1);if(e.key==='ArrowLeft')go(cur-1)});
+$('bar').onclick=e=>{const r=e.currentTarget.getBoundingClientRect();go(Math.floor((e.clientX-r.left)/r.width*S.length))};
+
+let F={q:0,tr:0,ok:true};
+
+/* architecture diagrams */
+const INF={host:['MCP Host','#3b4cca','The AI app. It holds the LLM, creates one client per server and asks the user for consent.'],client:['MCP Client','#0f9d94','Lives in the host. Keeps one stateful connection to one server and speaks JSON-RPC.'],server:['MCP Server','#f2a33a','Exposes tools, resources and prompts from a data source, locally or remotely.'],src:['Data source','#53617f','The real system: files, a database or a web API. It is reached only through the server.']};
+let SN=3;
+function arch(id,f,info,n=3,cs=null){const s=$(id);s.innerHTML='';const df=E('defs',{},s),lg=E('linearGradient',{id:'hg'+id,x1:0,y1:0,x2:1,y2:1},df);E('stop',{offset:0,'stop-color':'#dfe5ff'},lg);E('stop',{offset:1,'stop-color':'#f5e4ff'},lg);const o=k=>!f||f===k?1:.28;
+ const st=260/n,bh=Math.min(64,st-12),Y=i=>70+i*st+(st-bh)/2,C=i=>Y(i)+bh/2;
+ const NM=['Files server','Database server','Web API server','Calendar server'],IC=['📁','🗄️','🌐','📅'];
+ const mk=k=>{const g=E('g',{class:'grp',opacity:o(k),tabindex:info?0:-1,role:info?'button':'img','aria-label':INF[k][0]},s);g.dataset.k=k;if(info){const h=()=>{$(info).innerHTML=`<b style="color:${INF[k][1]}">${INF[k][0]}</b><br>${INF[k][2]}`;[...s.querySelectorAll('.grp')].forEach(x=>x.setAttribute('opacity',x.dataset.k===k?1:.45))};g.onclick=h;g.onkeydown=e=>{if(e.key==='Enter')h()}}return g};
+ for(let i=0;i<n;i++){const up=!cs||cs[i];E('path',{d:`M290 ${C(i)}H430`,stroke:up?'#0f9d94':'#e07a7a','stroke-width':3,class:up?'fl':'','stroke-dasharray':up?null:'3 7',opacity:o('client')},s);E('path',{d:`M580 ${C(i)}H650`,stroke:'#f2a33a','stroke-width':3,class:up?'fl':'',opacity:o('server')*(up?1:.3)},s)}
+ let g=mk('host');E('rect',{x:20,y:20,width:300,height:320,rx:18,fill:'url(#hg'+id+')',stroke:'#3b4cca','stroke-width':2},g);E('text',{x:40,y:52,'font-weight':700,fill:'#3b4cca','font-size':18},g,'MCP Host');E('text',{x:40,y:72,fill:'#53617f','font-size':13},g,'AI app + LLM');
+ g=mk('client');for(let i=0;i<n;i++){const up=!cs||cs[i];let q=g;if(cs){q=E('g',{style:'cursor:pointer',tabindex:0,role:'button','aria-label':'Toggle MCP client '+(i+1)},g);q.onclick=()=>{CS[i]=!CS[i];cli(i)};q.onkeydown=e=>{if(e.key==='Enter'){CS[i]=!CS[i];cli(i)}}}
+  E('rect',{x:50,y:Y(i),width:240,height:bh,rx:12,fill:up?'#d6f4f0':'#ffe3e3',stroke:up?'#0f9d94':'#e07a7a','stroke-width':2},q);E('text',{x:170,y:C(i)+(cs?0:5),'text-anchor':'middle','font-weight':600,fill:'#14213d'},q,'MCP Client '+(i+1));
+  if(cs)E('text',{x:170,y:C(i)+18,'text-anchor':'middle','font-size':12,fill:up?'#0b7a73':'#c0392b','font-weight':600},q,up?'● connected':'● offline (click to reconnect)')}
+ g=mk('server');for(let i=0;i<n;i++){E('rect',{x:430,y:Y(i),width:150,height:bh,rx:12,fill:'#fff0d6',stroke:'#f2a33a','stroke-width':2},g);E('text',{x:505,y:C(i)+5,'text-anchor':'middle','font-weight':600,'font-size':15},g,NM[i])}
+ g=mk('src');for(let i=0;i<n;i++){const rr=Math.min(32,bh/2);E('circle',{cx:715,cy:C(i),r:rr,fill:['#ffe3ea','#e3ecff','#e0f7ea','#fff0d6'][i],stroke:'#53617f','stroke-width':2},g);E('text',{x:715,y:C(i)+11,'text-anchor':'middle','font-size':Math.min(30,rr)},g,IC[i])}}
+function srv(d){SN=Math.max(1,Math.min(4,SN+d));arch('a0',null,'i0',SN);$('sn').textContent=`${SN} server${SN>1?'s':''} means the host runs ${SN} client${SN>1?'s':''}, one per server.`;$('sa').disabled=SN>=4;$('sr').disabled=SN<=1}
+srv(0);arch('a1','host');arch('a3','server');
+const CS=[true,true,true];
+function cli(i){arch('a2','client',null,3,CS);const on=CS.filter(Boolean).length;$('ci').innerHTML=(i==null?'<b>Click a client box</b> to disconnect or reconnect it.':CS[i]?`<b>Client ${i+1} reconnected.</b> It runs <code>initialize</code> again and re-negotiates capabilities.`:`<b>Client ${i+1} is offline.</b> Only that server is affected; the other clients keep working.`)+`<div style="color:var(--mute);margin-top:6px">${on} of 3 connections active.</div>`}
+cli();
+
+/* sequence diagram */
+const X={c:130,s:400,d:670};
+const Q=[{n:'Create issue',u:'Create an issue for the failing build',t:'create_issue',a:'{"title":"{v}"}',s:'POST /issues (GitHub API)',d:'issue #128 created',r:'Created issue #128'},
+{n:'Count orders',u:'How many orders did we get last week?',t:'query_db',a:'{"sql":"SELECT count(*) FROM orders …"}',s:'SELECT count(*) FROM orders …',d:'1,284',r:'1,284 orders'},
+{n:'Read report',u:'Summarize the Q3 report',t:'read_file',a:'{"path":"reports/q3.md"}',s:'read reports/q3.md (filesystem)',d:'file contents',r:'# {v} report …'}];
+function capsJSON(){const c=[['tools','cT'],['resources','cR'],['prompts','cP']].filter(x=>$(x[1]).checked).map(x=>`"${x[0]}":{}`).join(',');return `{"result":{"capabilities":{${c}}}}`}
+function buildSQ(){const q=Q[F.q],a=[
+['c','s','initialize','Client opens the session and proposes a protocol version.','{"method":"initialize","params":{"protocolVersion":"…","capabilities":{}}}'],
+['s','c','result','Server replies with its version and the capabilities you chose on the server slide.',capsJSON()],
+['c','s','initialized','Client confirms. The session is ready.','{"method":"notifications/initialized"}'],
+['c','s','tools/list','Discovery: what tools do you have?','{"method":"tools/list"}'],
+['s','c','tool list','Server describes each tool with a name and schema.',`{"result":{"tools":[{"name":"${q.t}","inputSchema":{…}}]}}`],
+['c','c','✋ approval?',`User asks: “${q.u}”. The model picks ${q.t}. The host asks the user to approve.`,'(host UI, not an MCP message)']];
+ if(!F.ok)a.push(['c','c','✗ denied','The user denied it. The host never sends tools/call and tells the model the action was declined.','(no tools/call is sent)',1]);
+ else a.push(['c','s','tools/call','Approved. The client calls the tool.',`{"method":"tools/call","params":{"name":"${q.t}","arguments":${q.a}}}`],['s','d','request','Server turns the call into a real request.',q.s+'  (not MCP)'],['d','s','data','The data source returns raw data.',q.d+'  (not MCP)'],['s','c','result','Server packages the output for the model.',`{"result":{"content":[{"type":"text","text":"${q.r}"}]}}`]);
+ return a}
+let SQ=[];
+let sn=-1,at;
+function sq(){const s=$('sq');s.innerHTML='';
+ [['c','MCP Client'],['s','MCP Server'],['d','Data source']].forEach(([k,t])=>{E('rect',{x:X[k]-70,y:8,width:140,height:36,rx:10,fill:k==='c'?'#0f9d94':k==='s'?'#f2a33a':'#53617f'},s);E('text',{x:X[k],y:32,'text-anchor':'middle',fill:'#fff','font-weight':700,'font-size':15},s,t);E('line',{x1:X[k],y1:44,x2:X[k],y2:372,stroke:'#d9e0ee','stroke-width':2,'stroke-dasharray':'4 4'},s)});
+ E('text',{x:400,y:62,'text-anchor':'middle','font-size':12,fill:'#53617f'},s,F.tr?'Transport: Streamable HTTP (remote server)':'Transport: stdio (local process)');
+ SQ.forEach((m,i)=>{if(i>sn)return;const y=86+i*29,on=i===sn,c=m[5]?'#d1495b':m[0]==='c'&&m[1]==='s'?'#3b4cca':m[1]==='c'?'#0f9d94':'#e08a14';
+  if(m[0]===m[1]){E('rect',{x:X.c+14,y:y-13,width:190,height:26,rx:13,fill:m[5]?'#fdecee':'#fff3dc',stroke:c,'stroke-width':on?2.5:1.5},s);E('text',{x:X.c+109,y:y+5,'text-anchor':'middle','font-size':13,fill:c,'font-weight':on?700:500},s,m[2]);return}
+  const a=X[m[0]],b=X[m[1]];E('line',{x1:a,y1:y,x2:b-(b>a?8:-8),y2:y,stroke:c,'stroke-width':on?3:2},s);E('path',{d:b>a?`M${b} ${y}l-9-5v10z`:`M${b} ${y}l9-5v10z`,fill:c},s);
+  E('text',{x:(a+b)/2,y:y-6,'text-anchor':'middle','font-size':13,fill:c,'font-weight':on?700:400},s,m[2])})}
+function fl(d){sn=Math.max(-1,Math.min(SQ.length-1,sn+d));sq();const m=SQ[sn];
+ $('fh').textContent=sn<0?'Ready':`Step ${sn+1}: ${m[2]}`;$('ft').textContent=sn<0?'Press Next to send the first message.':m[3];
+ $('fp').textContent=SQ.slice(0,sn+1).map((x,i)=>(x[0]===x[1]?'· ':x[0]==='c'||x[1]==='d'?'→ ':'← ')+x[4]).join('\n');
+ $('fb').disabled=sn<0;$('fn').disabled=sn>=SQ.length-1}
+function fr(){clearInterval(at);sn=-1;fl(0)}
+function fa(){fr();at=setInterval(()=>{if(sn>=SQ.length-1)clearInterval(at);else fl(1)},1500)}
+function rebuild(){clearInterval(at);sn=-1;SQ=buildSQ();$('cj').textContent=capsJSON();const B=[['cT','🛠️ Tools','#3b4cca'],['cR','📄 Resources','#0f9d94'],['cP','💬 Prompts','#e08a14']].filter(x=>$(x[0]).checked);
+ $('cb').innerHTML=B.length?B.map(x=>`<span class="tag" style="background:${x[2]};font-size:.95rem;padding:4px 14px">${x[1]}</span>`).join(''):'<span style="color:var(--mute)">Nothing selected: this server offers no capabilities.</span>';fl(0);fsync()}
+function trn(i){F.tr=i;rebuild()}
+function fsync(){[0,1,2].forEach(i=>$('fq'+i).className='btn '+(F.q===i?'on':'g'));[0,1].forEach(i=>{$('ft'+i).className='btn '+(F.tr===i?'on':'g');$('tr'+i).className='btn '+(F.tr===i?'on':'g');$('fo'+i).className='btn '+((F.ok?0:1)===i?'on':'g')});
+ $('trt').textContent=F.tr?'The client connects to a remote server over HTTP, so servers can be hosted and shared.':'The host starts the server as a local process and talks over stdin and stdout.'}
+function fctl(){const c=$('fc');const grp=(t,items,fn,pre)=>{const d=document.createElement('div');d.style.cssText='display:flex;gap:6px;align-items:center;flex-wrap:wrap';d.innerHTML=`<span style="font-size:.85rem;color:var(--mute);min-width:84px">${t}</span>`;items.forEach((x,i)=>{const b=document.createElement('button');b.className='btn g';b.id=pre+i;b.textContent=x;b.onclick=()=>fn(i);d.appendChild(b)});c.appendChild(d)};
+ grp('User asks',Q.map(q=>q.n),i=>{F.q=i;rebuild()},'fq');grp('Transport',['stdio','HTTP'],trn,'ft');grp('Consent',['Approve','Deny'],i=>{F.ok=!i;rebuild()},'fo')}
+fctl();['cT','cR','cP'].forEach(id=>$(id).onchange=rebuild);rebuild();
+
+const ACT=[['Read a file','Low','#0f9d94'],['Send an email','Medium','#e08a14'],['Delete records','High','#e0457b']];
+function act(i){const a=ACT[i],o=$('ho');
+ if(i===0&&$('ha').checked){o.innerHTML='<div class="res">⚡ Auto-approved (low risk). The host forwards <code>tools/call</code> to the client without asking.</div>';return}
+ o.innerHTML=`<div class="dlg">The assistant wants to <b>${a[0].toLowerCase()}</b>. Risk: <span class="tag" style="background:${a[2]}">${a[1]}</span><div class="row"><button class="btn" id="ya">Approve</button><button class="btn g" id="no">Deny</button></div></div>`;
+ $('ya').onclick=()=>{o.innerHTML=`<div class="res">✅ Approved. The host lets the client send <code>tools/call</code> for “${a[0].toLowerCase()}”.</div>`};
+ $('no').onclick=()=>{o.innerHTML='<div class="res" style="background:#fdecee">⛔ Denied. Nothing is sent, and the model is told the action was declined.</div>'}}
+/* primitives */
+const PR=[{n:'Tools',ans:0,l:'Issue title',v:'Build fails on main',c:'#3b4cca',w:'Model-controlled',d:'Actions the model can decide to run, such as querying a database or creating an issue.',m:['tools/list','tools/call'],k:'The LLM picks the tool; the host still asks the user to approve.',q:'{"method":"tools/call","params":{\n  "name":"create_issue",\n  "arguments":{"title":"{v}"}}}',r:'{"result":{"content":[{"type":"text",\n  "text":"Created issue: {v}"}]}}'},
+{n:'Resources',ans:1,l:'Report name',v:'q3',c:'#0f9d94',w:'Application-controlled',d:'Read-only data the app can load as context, such as a file, a schema or a document.',m:['resources/list','resources/read'],k:'The host decides which resources to attach to the conversation.',q:'{"method":"resources/read","params":{\n  "uri":"file:///reports/{v}.md"}}',r:'{"result":{"contents":[{"uri":"file:///reports/{v}.md",\n  "mimeType":"text/markdown","text":"# {v} report …"}]}}'},
+{n:'Prompts',ans:2,l:'PR number',v:'214',c:'#d98a1c',w:'User-controlled',d:'Reusable templates the user can choose, often shown as slash commands or menu items.',m:['prompts/list','prompts/get'],k:'The user explicitly picks the prompt, and can fill in its arguments.',q:'{"method":"prompts/get","params":{\n  "name":"review-pr",\n  "arguments":{"pr":"{v}"}}}',r:'{"result":{"messages":[{"role":"user",\n  "content":{"type":"text","text":"Review PR {v} for bugs …"}}]}}'}];
+let pi=0,lr=0;
+PR.forEach((p,i)=>{const b=document.createElement('button');b.className='btn g';b.textContent=p.n;b.onclick=()=>pick(i);$('pt').appendChild(b)});
+function pick(i){pi=i;const p=PR[i];[...$('pt').children].forEach((b,j)=>b.className='btn '+(i===j?'on':'g'));
+ $('pn').innerHTML=`<span style="color:${p.c};font-size:1.3rem">${p.n}</span> <span class="tag" style="background:${p.c}">${p.w}</span>`;$('pd').textContent=p.d;
+ $('pm').innerHTML=p.m.map(x=>`<span class="tag" style="background:#53617f">${x}</span>`).join('');$('pc').textContent=p.k;$('pl').textContent=p.l+':';$('pa').value=p.v;guess(p);sp(0)}
+function guess(p){const g=$('pg');g.innerHTML='<b>Quick guess:</b> who decides when this is used?';const r=document.createElement('div');r.className='row';
+ ['The model','The application','The user'].forEach((t,k)=>{const b=document.createElement('button');b.className='btn g';b.textContent=t;b.onclick=()=>{[...r.children].forEach((x,j)=>{x.disabled=true;if(j===p.ans)x.className='btn on'});if(k!==p.ans)b.style.background='#fdecee';m.textContent=k===p.ans?'🎉 Correct: '+p.w+'.':'Not quite: '+p.n+' are '+p.w.toLowerCase()+'.'};r.appendChild(b)});
+ const m=document.createElement('div');m.style.cssText='color:var(--mute);font-size:.92rem';g.appendChild(r);g.appendChild(m)}
+$('pa').oninput=()=>sp(lr);
+function sp(r){lr=r;const p=PR[pi],v=$('pa').value.replace(/["\\]/g,'');$('px').textContent=(r?'← response\n':'→ request\n')+(r?p.r:p.q).split('{v}').join(v)}
+pick(0);
+
+/* quiz */
+const QZ=[['Who creates and manages MCP clients?',['The MCP server','The host application','The data source','The end user'],1,'The host creates one client per server.'],['Which primitive is controlled by the model?',['Tools','Resources','Prompts','Transports'],0,'Tools are chosen by the LLM; resources by the app; prompts by the user.'],['What happens first after a client connects?',['tools/call','Capability negotiation (initialize)','resources/read','Prompt selection'],1,'Initialize negotiates version and capabilities before anything else.']];
+let qi=0,sc=0;
+function qz(r){if(r){qi=0;sc=0}const b=$('qb');
+ if(qi>=QZ.length){b.innerHTML=`<b style="font-size:1.4rem">Score: ${sc} / ${QZ.length}</b><p style="margin:8px 0">${sc===3?'Excellent work.':'Revisit the flow slide and try again.'}</p>`;const x=document.createElement('button');x.className='btn g';x.textContent='Restart quiz';x.onclick=()=>qz(1);b.appendChild(x);return}
+ const q=QZ[qi];b.innerHTML=`<div style="color:var(--mute);font-size:.85rem">Question ${qi+1} of ${QZ.length}</div><b style="display:block;margin:4px 0 8px">${q[0]}</b>`;
+ q[1].forEach((o,k)=>{const x=document.createElement('button');x.className='opt';x.textContent=o;x.onclick=()=>{[...b.querySelectorAll('.opt')].forEach((y,j)=>{y.disabled=true;if(j===q[2])y.classList.add('ok')});if(k===q[2])sc++;else x.classList.add('no');
+  const f=document.createElement('p');f.style.cssText='margin:8px 0;color:var(--mute)';f.textContent=q[3];b.appendChild(f);const n=document.createElement('button');n.className='btn';n.textContent=qi===QZ.length-1?'See score':'Next question';n.onclick=()=>{qi++;qz(0)};b.appendChild(n)};b.appendChild(x)})}
+qz(1);go(0);
+</script>
+</body>
+</html>
